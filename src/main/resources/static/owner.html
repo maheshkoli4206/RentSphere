@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Owner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body>
+
+<div class="container mt-5">
+    <h3>Add PG</h3>
+
+    <input id="name" class="form-control mt-2" placeholder="Name">
+    <input id="location" class="form-control mt-2" placeholder="Location">
+    <input id="price" class="form-control mt-2" placeholder="Price">
+    <input id="desc" class="form-control mt-2" placeholder="Description">
+
+    <button class="btn btn-success mt-3" onclick="add()">Add PG</button>
+
+</div>
+
+<script>
+
+    function add(){
+
+        fetch("/api/pg/add",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+                name:name.value,
+                location:location.value,
+                price:price.value,
+                description:desc.value
+            })
+        })
+            .then(()=>alert("PG Added"));
+
+    }
+
+</script>
+
+</body>
+</html>
