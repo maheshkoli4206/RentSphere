@@ -2,133 +2,302 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>RentSphere</title>
+    <title>Tenant Dashboard</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 
     <style>
-        body{
-            background: linear-gradient(to right, #e3f2fd, #ffffff);
-        }
-
-        .navbar{
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
+        body{ background:#f5f7fa; }
 
         .card{
-            border-radius: 15px;
-            transition: 0.3s;
-            border: none;
+            border-radius:12px;
+            margin-bottom:12px;
+            transition:0.3s;
         }
 
         .card:hover{
-            transform: translateY(-5px);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            transform:scale(1.02);
         }
-
-        .btn-success{
-            border-radius: 8px;
-        }
-
     </style>
+
 </head>
 
 <body>
 
-<nav class="navbar navbar-dark bg-dark px-4">
-    <span class="navbar-brand fw-bold">🏠 RentSphere</span>
-
-    <div>
-        <a href="index.html" class="btn btn-light btn-sm">Home</a>
-        <a href="my-bookings.html" class="btn btn-success btn-sm">My Bookings</a>
-        <a href="owner.html" class="btn btn-warning btn-sm">Owner</a>
-        <a href="admin.html" class="btn btn-info btn-sm">Admin</a>
-        <button class="btn btn-danger btn-sm" onclick="logout()">Logout</button>
-    </div>
-</nav>
+<h2 class="text-center mt-3">Tenant Dashboard</h2>
 
 <div class="container mt-4">
 
-    <div class="d-flex gap-2 mb-4">
-        <input id="location" class="form-control" placeholder="Search by location">
-        <button class="btn btn-primary" onclick="search()">Search</button>
+    <!-- ADD -->
+    <div class="card p-3 mb-4">
+
+        <input id="name" class="form-control mt-2" placeholder="Name">
+        <input id="room" class="form-control mt-2" placeholder="Room">
+        <input id="rent" class="form-control mt-2" placeholder="Rent">
+        <input id="deposit" class="form-control mt-2" placeholder="Deposit">
+
+        <button class="btn btn-success mt-3" onclick="add()">Add Tenant</button>
+
     </div>
 
-    <div class="row" id="pgList"></div>
+    <!-- SEARCH -->
+    <div class="d-flex gap-2 mb-3">
+        <input id="search" class="form-control" placeholder="Search...">
+        <button class="btn btn-primary" onclick="searchTenant()">Search</button>
+    </div>
+
+    <div class="mb-3">
+        <button class="btn btn-secondary btn-sm" onclick="load()">All</button>
+        <button class="btn btn-success btn-sm" onclick="filter('PAID')">Paid</button>
+        <button class="btn btn-danger btn-sm" onclick="filter('UNPAID')">Unpaid</button>
+    </div>
+
+    <!-- STATS -->
+    <div class="row mb-3">
+
+        <div class="col">
+            <div class="alert alert-primary">
+                Total Tenants: <span id="totalCount">0</span>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="alert alert-success">
+                Paid: <span id="paidCount">0</span>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="alert alert-danger">
+                Unpaid: <span id="unpaidCount">0</span>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="alert alert-warning">
+                Pending Rent: ₹<span id="pending">0</span>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="alert alert-info">
+                Total Deposit: ₹<span id="depositTotal">0</span>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="alert alert-dark">
+                Monthly Collection: ₹<span id="monthly">0</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- LIST -->
+    <div id="list"></div>
 
 </div>
 
 <script>
 
-    function logout(){
-        localStorage.clear();
-        window.location.href="login.html";
-    }
+    // ADD
+    function add(){
 
-    function loadPG(){
-        fetch("/api/pg/all")
-            .then(res=>res.json())
-            .then(showData);
-    }
+        let n = document.getElementById("name").value;
+        let r = document.getElementById("room").value;
+        let rentVal = document.getElementById("rent").value;
+        let dep = document.getElementById("deposit").value;
 
-    function search(){
-        fetch(`/api/pg/search?location=${location.value}`)
-            .then(res=>res.json())
-            .then(showData);
-    }
+        if(!n || !r || !rentVal || !dep){
+            alert("Fill all fields");
+            return;
+        }
 
-    function book(pgId){
-        fetch("/api/booking/book",{
+        if(rentVal <= 0){
+            alert("Invalid rent");
+            return;
+        }
+
+        fetch("/api/tenant/add",{
             method:"POST",
             headers:{"Content-Type":"application/json"},
             body:JSON.stringify({
-                userId:localStorage.getItem("userId"),
-                pgId:pgId
+                name:n,
+                roomNo:r,
+                rent:rentVal,
+                deposit:dep
             })
-        })
-            .then(()=>alert("✅ Booking Successful"));
+        }).then(()=>{
+            clearFields();
+            load();
+        });
     }
 
-    function showData(data){
+    // LOAD
+    function load(){
+
+        fetch("/api/tenant/all")
+            .then(res=>res.json())
+            .then(data=>{
+                render(data);
+                updateStats(data);
+            });
+
+        fetch("/api/tenant/pending")
+            .then(res=>res.json())
+            .then(d=>{
+                document.getElementById("pending").innerHTML = d;
+            });
+    }
+
+    // SEARCH
+    function searchTenant(){
+        let val = document.getElementById("search").value.toLowerCase();
+
+        fetch("/api/tenant/all")
+            .then(res=>res.json())
+            .then(data=>{
+                let f = data.filter(t =>
+                    (t.name || "").toLowerCase().includes(val) ||
+                    (t.roomNo || "").toLowerCase().includes(val)
+                );
+                render(f);
+                updateStats(f);
+            });
+    }
+
+    // RENDER
+    function render(data){
 
         let html="";
+        let depositSum=0;
 
-        if(data.length===0){
-            html = "<h4 class='text-center'>No PG Found 😢</h4>";
-        }
+        data.forEach(t=>{
 
-        data.forEach(pg=>{
+            let dep = t.deposit || 0;
+            depositSum += dep;
 
-            let name = pg.name || "No Name";
-            let location = pg.location || "Unknown";
-            let price = pg.price || "N/A";
-            let desc = pg.description || "No description";
+            let isPaid = t.status === "PAID";
+            let color = isPaid ? "green" : "red";
+            let overdue = t.status === "UNPAID" && !t.paymentDate;
+            let bg = overdue ? "#f8d7da" : "white";
+
+            // 🔥 BUTTON TEXT + STYLE CHANGE
+            let btnText = isPaid ? "Mark Unpaid" : "Mark Paid";
+            let btnClass = isPaid ? "btn-danger" : "btn-success";
 
             html+=`
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-lg p-3">
+        <div class="card p-3 shadow-sm" style="border-left:5px solid ${color}; background:${bg}">
 
-                <h5>${name}</h5>
-                <p class="text-muted">📍 ${location}</p>
+            <h5>${t.name || "No Name"}</h5>
 
-                <h6 class="text-success fw-bold">₹${price}</h6>
+            Room: ${t.roomNo || "-"} <br>
+            Rent: ₹${t.rent || 0} <br>
+            Deposit: ₹${dep} <br>
 
-                <p>${desc}</p>
+            Status: <b style="color:${color}">
+                ${t.status}
+            </b><br>
 
-                <button class="btn btn-success w-100"
-                    onclick="book(${pg.id})">
-                    🚀 Book Now
-                </button>
+            Payment Date: ${t.paymentDate || "Not Paid"} <br><br>
 
-            </div>
+            <button class="btn ${btnClass} btn-sm"
+                onclick="toggle(${t.id})">
+                ${btnText}
+            </button>
+
+            <button class="btn btn-warning btn-sm"
+                onclick="editTenant(${t.id}, '${t.name}', '${t.roomNo}', ${t.rent}, ${dep})">
+                Edit
+            </button>
+
+            <button class="btn btn-danger btn-sm"
+                onclick="del(${t.id})">
+                Delete
+            </button>
+
         </div>
         `;
         });
 
-        document.getElementById("pgList").innerHTML = html;
+        document.getElementById("list").innerHTML = html;
+        document.getElementById("depositTotal").innerHTML = depositSum;
     }
 
-    loadPG();
+    // STATS
+    function updateStats(data){
+
+        let total = data.length;
+        let paid = data.filter(t=>t.status==="PAID").length;
+        let unpaid = data.filter(t=>t.status==="UNPAID").length;
+
+        let monthly = data
+            .filter(t=>t.status==="PAID")
+            .reduce((sum,t)=>sum + (t.rent || 0),0);
+
+        document.getElementById("totalCount").innerHTML = total;
+        document.getElementById("paidCount").innerHTML = paid;
+        document.getElementById("unpaidCount").innerHTML = unpaid;
+        document.getElementById("monthly").innerHTML = monthly;
+    }
+
+    // TOGGLE
+    function toggle(id){
+        if(!confirm("Change payment status?")) return;
+
+        fetch(`/api/tenant/toggle/${id}`,{method:"PUT"})
+            .then(()=>load());
+    }
+
+    // DELETE
+    function del(id){
+        if(!confirm("Delete tenant?")) return;
+
+        fetch(`/api/tenant/delete/${id}`,{method:"DELETE"})
+            .then(()=>load());
+    }
+
+    // EDIT
+    function editTenant(id, nameVal, roomVal, rentVal, depVal){
+
+        let n = prompt("Name:", nameVal);
+        let r = prompt("Room:", roomVal);
+        let rentNew = prompt("Rent:", rentVal);
+        let depNew = prompt("Deposit:", depVal);
+
+        fetch(`/api/tenant/update/${id}`,{
+            method:"PUT",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({
+                name:n,
+                roomNo:r,
+                rent:rentNew,
+                deposit:depNew
+            })
+        }).then(()=>load());
+    }
+
+    // CLEAR
+    function clearFields(){
+        document.getElementById("name").value="";
+        document.getElementById("room").value="";
+        document.getElementById("rent").value="";
+        document.getElementById("deposit").value="";
+    }
+
+    function filter(status){
+
+        fetch("/api/tenant/all")
+            .then(res=>res.json())
+            .then(data=>{
+                let f = data.filter(t=>t.status===status);
+                render(f);
+                updateStats(f);
+            });
+    }
+
+    // INIT
+    load();
 
 </script>
 

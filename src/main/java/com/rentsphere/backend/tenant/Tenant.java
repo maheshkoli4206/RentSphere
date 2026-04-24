@@ -1,0 +1,24 @@
+package com.rentsphere.backend.tenant;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import lombok.Data;
+
+@Entity
+@Data
+public class Tenant {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+    private String roomNo;
+    private double rent;
+
+    private String status = "UNPAID";
+    private Double deposit;
+    private String paymentDate;
+}
