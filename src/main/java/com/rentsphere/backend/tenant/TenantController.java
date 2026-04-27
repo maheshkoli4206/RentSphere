@@ -1,89 +1,74 @@
 package com.rentsphere.backend.tenant;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/tenant")
 @CrossOrigin("*")
 public class TenantController {
 
-    private final TenantRepository repo;
+    @Autowired
+    private TenantRepository repo;
 
-    public TenantController(TenantRepository repo){
-        this.repo = repo;
-    }
+    @Autowired
+    private PaymentRepository paymentRepo;
 
-    // ✅ ADD TENANT (with default status)
     @PostMapping("/add")
     public Tenant add(@RequestBody Tenant t){
-        if(t.getStatus() == null){
-            t.setStatus("UNPAID");
-        }
+        if(t.getStatus() == null) t.setStatus("UNPAID");
         return repo.save(t);
     }
 
-    // ✅ GET ALL TENANTS
     @GetMapping("/all")
     public List<Tenant> all(){
         return repo.findAll();
     }
 
-    // ✅ MARK RENT AS PAID
-    @PutMapping("/pay/{id}")
-    public Tenant pay(@PathVariable Long id){
-        Tenant t = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Tenant not found"));
-
-        t.setStatus("PAID");
-        return repo.save(t);
-    }
-
-    // ✅ TOTAL PENDING RENT
     @GetMapping("/pending")
     public double pending(){
-        return repo.findByStatus("UNPAID")
-                .stream()
-                .mapToDouble(Tenant::getRent)
-                .sum();
+        return repo.findByStatus("UNPAID").stream().mapToDouble(Tenant::getRent).sum();
     }
 
-    // ✅ DELETE TENANT
+    // 🔥 SEARCH API (Iske bina search button nahi chalega)
+    @GetMapping("/search")
+    public List<Tenant> search(@RequestParam String name) {
+        return repo.findAll().stream()
+                .filter(t -> t.getName().toLowerCase().contains(name.toLowerCase()) ||
+                        t.getRoomNo().contains(name))
+                .collect(Collectors.toList());
+    }
+
     @DeleteMapping("/delete/{id}")
     public void delete(@PathVariable Long id){
         repo.deleteById(id);
     }
 
-    // ✅ FULL UPDATE (NAME + ROOM + RENT + DEPOSIT)
-    @PutMapping("/update/{id}")
-    public Tenant update(@PathVariable Long id, @RequestBody Tenant t){
-
-        Tenant existing = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Tenant not found"));
-
-        existing.setName(t.getName());
-        existing.setRoomNo(t.getRoomNo());
-        existing.setRent(t.getRent());
-        existing.setDeposit(t.getDeposit()); // 🔥 IMPORTANT LINE
-
-        return repo.save(existing);
-    }
-
     @PutMapping("/toggle/{id}")
     public Tenant toggle(@PathVariable Long id){
-
-        Tenant t = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Tenant not found"));
-
+        Tenant t = repo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
         if("PAID".equals(t.getStatus())){
             t.setStatus("UNPAID");
             t.setPaymentDate(null);
         } else {
             t.setStatus("PAID");
-            t.setPaymentDate(java.time.LocalDate.now().toString());
+            String today = java.time.LocalDate.now().toString();
+            t.setPaymentDate(today);
+            Payment p = new Payment();
+            p.setTenantId(t.getId());
+            p.setTenantName(t.getName());
+            p.setAmount(t.getRent());
+            p.setPaymentDate(today);
+            p.setMonth(java.time.LocalDate.now().getMonth().name());
+            paymentRepo.save(p);
         }
-
         return repo.save(t);
     }
 
+    @GetMapping("/payments/{tenantId}")
+    public List<Payment> getHistory(@PathVariable Long tenantId) {
+        return paymentRepo.findByTenantId(tenantId);
+    }
 }
